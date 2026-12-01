@@ -2,8 +2,11 @@
 <html lang="en">
 <head>
 <script>
-  if (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768) {
-    window.location.replace("https://solxys-spec.github.io/waterparks-mobile/");
+  const isMobileOS = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isNarrowTouch = window.innerWidth <= 850 && navigator.maxTouchPoints > 0;
+
+  if (isMobileOS || isNarrowTouch) {
+    window.location.replace("https://YOUR-USERNAME.github.io/YOUR-MOBILE-REPO/");
   }
 </script>
 <meta charset="UTF-8" />
