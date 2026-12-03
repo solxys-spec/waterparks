@@ -1,25 +1,51 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>
-  const isMobileOS = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const isNarrowTouch = window.innerWidth <= 850 && navigator.maxTouchPoints > 0;
-
-  if (isMobileOS || isNarrowTouch) {
-    window.location.replace("https://solxys-spec.github.io/waterparks-mobile/");
-  }
-</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-<title>Waterparksception</title>
+<title>Waterparks Meet & Greet Infinite Zoom</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #111; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; touch-action: none; }
-  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  body { background: #111; color: #eee; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100dvh; cursor: grab; touch-action: none; }
   canvas:active { cursor: grabbing; }
-  #hud {
-    position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+
+  #hint {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(20,20,20,0.65); padding: 6px 12px; border-radius: 999px;
+    font-size: 12px; color: #bbb; pointer-events: none; text-align: center;
+    max-width: 92vw;
+  }
+
+  #bottom-stack {
+    position: fixed;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
     max-width: 94vw;
+    pointer-events: none;
+  }
+
+  #caption {
+    background: rgba(20,20,20,0.82);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 8px 16px;
+    text-align: center;
+    line-height: 1.35;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  #cap-date { font-size: 13px; font-weight: 600; color: #fff; }
+  #cap-loc  { font-size: 12px; color: #d4d4d4; }
+  #cap-tour { font-size: 11px; color: #9ca3af; font-style: italic; margin-top: 1px; }
+
+  #hud {
+    pointer-events: auto;
     background: rgba(20,20,20,0.82); backdrop-filter: blur(8px);
     padding: 8px 12px; border-radius: 24px; display: flex; flex-wrap: wrap;
     align-items: center; justify-content: center; gap: 8px;
@@ -29,30 +55,78 @@
   #hud #speedSlider { width: 65px; }
   #hud button {
     background: #2a2a2a; color: #fff; border: 1px solid #444; border-radius: 999px;
-    padding: 5px 11px; cursor: pointer; font-size: 12px;
+    padding: 5px 11px; cursor: pointer; font-size: 12px; white-space: nowrap;
   }
   #hud button:hover { background: #3c3c3c; }
-  #hint {
-    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(20,20,20,0.65); padding: 6px 12px; border-radius: 999px;
-    font-size: 12px; color: #bbb; pointer-events: none; white-space: nowrap;
+
+  @media (min-width: 768px) {
+    #hud { padding: 10px 16px; gap: 12px; border-radius: 999px; }
+    #hud input[type=range] { width: 170px; }
+    #hud #speedSlider { width: 80px; }
   }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hint">Scroll/Pinch: Zoom &bull; Drag: Pan &bull; Right-drag / Shift+Drag / Q &amp; E: Rotate</div>
-<div id="hud">
-  <span id="lbl">1 / 29</span>
-  <input id="slider" type="range" min="0" max="28" step="1" value="0" />
-  <button id="playBtn">Auto-Zoom</button>
-  <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#ccc;">
-    <span id="speedLbl">1x</span>
-    <input id="speedSlider" type="range" min="0.25" max="3" step="0.25" value="1" />
-  </label>
-  <button id="resetBtn">Reset</button>
+<div id="hint"></div>
+
+<div id="bottom-stack">
+  <div id="caption">
+    <div id="cap-date">November 24, 2026</div>
+    <div id="cap-loc">House of Blues Orlando (Orlando, FL)</div>
+    <div id="cap-tour">No Barricade Tour</div>
+  </div>
+
+  <div id="hud">
+    <span id="lbl">1 / 29</span>
+    <input id="slider" type="range" min="0" max="28" step="1" value="0" />
+    <button id="playBtn">Auto-Zoom</button>
+    <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:#ccc;">
+      <span id="speedLbl">1x</span>
+      <input id="speedSlider" type="range" min="0.25" max="3" step="0.25" value="1" />
+    </label>
+    <button id="resetBtn">Reset</button>
+  </div>
 </div>
+
 <script>
+const PHOTO_META = {
+  "1":  { date: "August 7, 2017",    loc: "House of Blues Orlando (Orlando, FL)",         tour: "" },
+  "2":  { date: "December 2, 2017",  loc: "Baltimore Soundstage (Baltimore, MD)",          tour: "Made in America Tour" },
+  "3":  { date: "August 3, 2018",    loc: "Warped Tour Orlando (Orlando, FL)",            tour: "" },
+  "4":  { date: "August 5, 2018",    loc: "Warped Tour West Palm Beach (Palm Beach, FL)",  tour: "" },
+  "5":  { date: "November 2, 2018",  loc: "The Kelsey Theater (Lake Park, FL)",            tour: "Entertainment Tour" },
+  "6":  { date: "November 3, 2018",  loc: "The Abbey (Orlando, FL)",                       tour: "Entertainment Tour" },
+  "7":  { date: "March 9, 2019",     loc: "Hard Rock Live (Orlando, FL)",                  tour: "" },
+  "8":  { date: "November 23, 2019", loc: "Baltimore Soundstage (Baltimore, MD)",          tour: "The Fandom Tour" },
+  "9":  { date: "June 29, 2021",     loc: "Park Ave CDs (Orlando, FL)",                    tour: "Greatest Hits Album Release" },
+  "10": { date: "November 19, 2021", loc: "House of Blues Orlando (Orlando, FL)",          tour: "A Night Out on Earth Tour" },
+  "11": { date: "November 20, 2021", loc: "Revolution Live (Fort Lauderdale, FL)",         tour: "A Night Out on Earth Tour" },
+  "12": { date: "May 20, 2023",      loc: "Rams Head Live! (Baltimore, MD)",               tour: "The Property Tour" },
+  "13": { date: "June 2, 2023",      loc: "House of Blues Orlando (Orlando, FL)",          tour: "The Property Tour" },
+  "14": { date: "June 3, 2023",      loc: "Jannus Live (St. Petersburg, FL)",              tour: "The Property Tour" },
+  "15": { date: "March 16, 2024",    loc: "Stage AE (Pittsburgh, PA)",                     tour: "Sneaking Out of Heaven Tour" },
+  "16": { date: "March 23, 2024",    loc: "The Fillmore (Charlotte, NC)",                  tour: "Sneaking Out of Heaven Tour" },
+  "17": { date: "March 26, 2024",    loc: "House of Blues Orlando (Orlando, FL)",          tour: "Sneaking Out of Heaven Tour" },
+  "18": { date: "March 27, 2024",    loc: "House of Blues Orlando (Orlando, FL)",          tour: "Sneaking Out of Heaven Tour" },
+  "19": { date: "September 20, 2025",loc: "The Glass House (Pomona, CA)",                  tour: "The Secret Shows" },
+  "20": { date: "December 15, 2025", loc: "Brooklyn Bowl (Las Vegas, NV)",                 tour: "The Prowler Tour" },
+  "21": { date: "December 17, 2025", loc: "The Van Buren (Phoenix, AZ)",                   tour: "The Prowler Tour" },
+  "22": { date: "December 18, 2025", loc: "The Novo (Los Angeles, CA)",                    tour: "The Prowler Tour" },
+  "23": { date: "July 23, 2026",     loc: "Fingerprints Music (Long Beach, CA)",           tour: "Jinx Album Release" },
+  "24": { date: "July 24, 2026",     loc: "Licorice Pizza (Los Angeles, CA)",              tour: "Jinx Album Release" },
+  "25": { date: "July 26, 2026",     loc: "Warped Tour Long Beach (Long Beach, CA)",       tour: "" },
+  "26": { date: "November 20, 2026", loc: "The Masquerade - Hell (Atlanta, GA)",           tour: "No Barricade Tour" },
+  "27": { date: "November 21, 2026", loc: "The Masquerade - Hell (Atlanta, GA)",           tour: "No Barricade Tour" },
+  "28": { date: "November 22, 2026", loc: "The Masquerade - Hell (Atlanta, GA)",           tour: "No Barricade Tour" },
+  "29": { date: "November 24, 2026", loc: "House of Blues Orlando (Orlando, FL)",          tour: "No Barricade Tour" }
+};
+
+const isTouchOnly = window.matchMedia("(hover: none)").matches;
+document.getElementById("hint").textContent = isTouchOnly
+  ? "Pinch: Zoom • Drag: Pan • Twist: Rotate"
+  : "Scroll: Zoom • Drag: Pan • Right-drag / Q & E: Rotate";
+
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
 const slider = document.getElementById("slider");
@@ -61,16 +135,19 @@ const playBtn = document.getElementById("playBtn");
 const resetBtn = document.getElementById("resetBtn");
 const speedSlider = document.getElementById("speedSlider");
 const speedLbl = document.getElementById("speedLbl");
-let zoomSpeed = 1;
+const capDate = document.getElementById("cap-date");
+const capLoc = document.getElementById("cap-loc");
+const capTour = document.getElementById("cap-tour");
+
+let photos = [], imgs = [], overlayImgs = {};
+let anchor = 0, lastCaptionAnchor = -1;
+let camX = 0, camY = 0, camScale = 1, camRot = 0;
+let autoPlay = false, zoomSpeed = 1;
 
 speedSlider.addEventListener("input", () => {
   zoomSpeed = parseFloat(speedSlider.value);
   speedLbl.textContent = `${zoomSpeed}x`;
 });
-
-let photos = [], imgs = [], overlayImgs = {};
-let anchor = 0, camX = 0, camY = 0, camScale = 1, camRot = 0;
-let autoPlay = false;
 
 function resize() {
   canvas.width = window.innerWidth * devicePixelRatio;
@@ -79,6 +156,33 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
+function updateCaption() {
+  if (anchor === lastCaptionAnchor || !photos[anchor]) return;
+  lastCaptionAnchor = anchor;
+  const key = photos[anchor].label || String(photos.length - anchor);
+  const meta = PHOTO_META[key];
+  if (meta) {
+    capDate.textContent = meta.date;
+    capLoc.textContent = meta.loc;
+    capTour.textContent = meta.tour;
+    capTour.style.display = meta.tour ? "block" : "none";
+  }
+}
+
+function syncImages() {
+  for (let i = 0; i < photos.length; i++) {
+    const needed = i >= anchor - 2 && i <= anchor + 4;
+    if (needed && !imgs[i]) {
+      const im = new Image();
+      im.src = photos[i].src;
+      imgs[i] = im;
+    } else if (!needed && imgs[i]) {
+      imgs[i].src = "";
+      imgs[i] = null;
+    }
+  }
+}
+
 function resetView(idx = 0) {
   anchor = idx;
   const p = photos[anchor];
@@ -86,9 +190,12 @@ function resetView(idx = 0) {
   camY = p.y1 + p.h / 2;
   camScale = Math.min(canvas.width / p.w, canvas.height / p.h) * 0.85;
   camRot = 0;
+  syncImages();
+  updateCaption();
 }
 
 function reanchor() {
+  let changed = false;
   while (anchor < photos.length - 1 && photos[anchor].next) {
     const n = photos[anchor].next;
     if (photos[anchor + 1].w * n.scale * camScale > canvas.width * 0.45) {
@@ -99,6 +206,7 @@ function reanchor() {
       camScale *= n.scale;
       camRot += n.drot;
       anchor++;
+      changed = true;
     } else break;
   }
   while (anchor > 0) {
@@ -112,16 +220,23 @@ function reanchor() {
       camScale /= n.scale;
       camRot -= n.drot;
       anchor--;
+      changed = true;
     } else break;
+  }
+  if (changed) {
+    syncImages();
+    updateCaption();
   }
 }
 
 function drawPhotoWithOverlays(i) {
   const p = photos[i];
-  if (imgs[i]?.complete) ctx.drawImage(imgs[i], p.x1, p.y1, p.w, p.h);
+  if (imgs[i]?.complete && imgs[i].naturalWidth > 0) {
+    ctx.drawImage(imgs[i], p.x1, p.y1, p.w, p.h);
+  }
   for (const ov of p.overlays || []) {
     const im = overlayImgs[ov.src];
-    if (!im?.complete) continue;
+    if (!im?.complete || im.naturalWidth === 0) continue;
     ctx.save();
     ctx.translate(ov.dx, ov.dy);
     ctx.rotate(ov.drot);
@@ -136,6 +251,7 @@ function draw() {
   ctx.fillStyle = "#111";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (!photos.length) return requestAnimationFrame(draw);
+
   if (autoPlay) {
     if (anchor < photos.length - 1) {
       const n = photos[anchor].next;
@@ -273,8 +389,8 @@ resetBtn.addEventListener("click", () => { autoPlay = false; playBtn.textContent
 
 fetch("photos.json").then(r => r.json()).then(data => {
   photos = data;
+  imgs = new Array(photos.length).fill(null);
   slider.max = photos.length - 1;
-  imgs = photos.map(p => { const im = new Image(); im.src = p.src; return im; });
   for (const p of photos) {
     for (const ov of p.overlays || []) {
       const im = new Image(); im.src = ov.src; overlayImgs[ov.src] = im;
